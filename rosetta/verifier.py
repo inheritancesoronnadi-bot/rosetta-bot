@@ -136,3 +136,45 @@ def launch_side_by_side_replay(
                 if elapsed < dt:
                     time.sleep(dt - elapsed)
             time.sleep(0.5)
+def render_side_by_side_video(
+    src_spec: RobotSpec,
+    tgt_spec: RobotSpec,
+    src_trajectory: np.ndarray,
+    tgt_trajectory: np.ndarray,
+    output_mp4: str = "rosetta_demo.mp4",
+    fps: int = 30,
+    width: int = 1280,
+    height: int = 720,
+) -> str:
+    """Renders a clean HD side-by-side MP4 video directly from MuJoCo (no screen recorder needed)."""
+    import imageio.v2 as imageio
+
+    model, data = _build_side_by_side_scene(src_spec, tgt_spec)
+    model.vis.global_.offwidth = width
+    model.vis.global_.offheight = height
+
+    src_qpos_idx = get_joint_qpos_indices(model, [f"src_{j}" for j in src_spec.joint_names])
+    tgt_qpos_idx = get_joint_qpos_indices(model, [f"tgt_{j}" for j in tgt_spec.joint_names])
+
+    cam = mujoco.MjvCamera()
+    cam.lookat[:] = [0.10, 0.0, 0.42]
+    cam.distance = 2.45
+    cam.azimuth = 180
+    cam.elevation = -18
+
+    renderer = mujoco.Renderer(model, height=height, width=width)
+    frames = []
+    num_frames = min(len(src_trajectory), len(tgt_trajectory))
+
+    # Loop trajectory twice so the clip is ~8 seconds of smooth motion
+    for _ in range(2):
+        for i in range(num_frames):
+            data.qpos[src_qpos_idx] = src_trajectory[i, : len(src_qpos_idx)]
+            data.qpos[tgt_qpos_idx] = tgt_trajectory[i, : len(tgt_qpos_idx)]
+            mujoco.mj_fwdPosition(model, data)
+            renderer.update_scene(data, camera=cam)
+            frames.append(renderer.render())
+
+    renderer.close()
+    imageio.mimsave(output_mp4, frames, fps=fps)
+    return output_mp4

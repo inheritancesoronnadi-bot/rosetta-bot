@@ -5,7 +5,7 @@ from rich.console import Console
 from rich.table import Table
 from rosetta.adapters import SUPPORTED_ROBOTS, load_robot_model
 from rosetta.pipeline import generate_sample_source_dataset, run_translation_pipeline
-from rosetta.verifier import launch_side_by_side_replay
+from rosetta.verifier import launch_side_by_side_replay, render_side_by_side_video
 
 app = typer.Typer(help="RosettaBot v1.0: Cross-Embodiment 6-DOF Robot Data Translator")
 console = Console()
@@ -42,6 +42,7 @@ def translate(
     custom_ee_body: Optional[str] = typer.Option(None, "--custom-ee-body", help="End-effector body name in XML"),
     max_episodes: Optional[int] = typer.Option(None, "--max-episodes", help="Limit number of episodes processed"),
     visualize: bool = typer.Option(False, "--visualize", "-v", help="Launch side-by-side 3D twin replay"),
+    save_video: Optional[Path] = typer.Option(None, "--save-video", help="Export HD side-by-side MP4 video"),
 ):
     """Translates robot trajectories across hardware embodiments with full physics verification."""
     target_label = custom_target_xml.stem if custom_target_xml else target_robot
@@ -84,16 +85,21 @@ def translate(
     if summary["output_dataset"]:
         console.print(f"[bold]Saved dataset:[/bold] [underline]{summary['output_dataset']}[/underline]")
 
-    if visualize and sample_pair is not None:
-        console.print(
-            f"[yellow]Launching Side-by-Side 3D Twin Replay: {source_robot} (Left) vs {target_label} (Right)...[/yellow]"
-        )
+    if sample_pair is not None and (visualize or save_video is not None):
         _, _, src_spec = load_robot_model(source_robot)
         _, _, tgt_spec = load_robot_model(
             target_robot, custom_xml=custom_target_xml, custom_ee_body=custom_ee_body
         )
         src_traj, tgt_traj = sample_pair
-        launch_side_by_side_replay(src_spec, tgt_spec, src_traj, tgt_traj)
+
+        if save_video is not None:
+            console.print(f"[yellow]Rendering HD side-by-side video to {save_video}...[/yellow]")
+            out_vid = render_side_by_side_video(src_spec, tgt_spec, src_traj, tgt_traj, str(save_video))
+            console.print(f"[bold green]✓ Video saved:[/bold green] {out_vid}")
+
+        if visualize:
+            console.print("[yellow]Launching interactive 3D replay (close window to exit)...[/yellow]")
+            launch_side_by_side_replay(src_spec, tgt_spec, src_traj, tgt_traj)
 
 if __name__ == "__main__":
     app()

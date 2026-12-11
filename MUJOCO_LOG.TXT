@@ -4,3 +4,15 @@ integrator: parent has 0 (default), child has 3, keeping parent value
 WARNING Fri Dec 11 12:11:25 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
 integrator: parent has 0 (default), child has 3, keeping parent value
 
+WARNING Fri Dec 11 18:21:38 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Fri Dec 11 18:21:38 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Fri Dec 11 18:31:36 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Fri Dec 11 18:31:36 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
