@@ -1,0 +1,6 @@
+WARNING Fri Dec 11 12:11:25 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Fri Dec 11 12:11:25 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+

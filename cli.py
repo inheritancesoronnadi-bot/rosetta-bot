@@ -1,0 +1,99 @@
+from pathlib import Path
+from typing import Optional
+import typer
+from rich.console import Console
+from rich.table import Table
+from rosetta.adapters import SUPPORTED_ROBOTS, load_robot_model
+from rosetta.pipeline import generate_sample_source_dataset, run_translation_pipeline
+from rosetta.verifier import launch_side_by_side_replay
+
+app = typer.Typer(help="RosettaBot v1.0: Cross-Embodiment 6-DOF Robot Data Translator")
+console = Console()
+
+@app.command()
+def list_robots():
+    """Lists all built-in supported robot hardware models."""
+    table = Table(title="Supported Built-In Robots")
+    table.add_column("Robot Key", style="cyan")
+    table.add_column("DOF", justify="center")
+    table.add_column("End-Effector Body", style="green")
+    table.add_column("Reach (m)", justify="right")
+
+    for key, spec in SUPPORTED_ROBOTS.items():
+        table.add_row(key, str(len(spec.joint_names)), spec.ee_body_name, f"{spec.workspace_radius:.3f}")
+    console.print(table)
+
+@app.command()
+def init_demo(
+    output: Path = typer.Option(Path("data/franka_demo.parquet"), help="Output path for sample dataset"),
+    episodes: int = typer.Option(5, help="Number of demo episodes to generate"),
+):
+    """Generates a sample Franka Panda dataset for immediate local testing."""
+    path = generate_sample_source_dataset(output, num_episodes=episodes)
+    console.print(f"[bold green]✓ Generated demo dataset:[/bold green] {path} ({episodes} episodes)")
+
+@app.command()
+def translate(
+    input_uri: str = typer.Option(..., "--input", "-i", help="Local .parquet file or hf://dataset_id"),
+    source_robot: str = typer.Option("franka_panda", "--source", "-s", help="Source robot key"),
+    target_robot: str = typer.Option("ur5e", "--target", "-t", help="Target robot key"),
+    output_dir: Path = typer.Option(Path("output"), "--output", "-o", help="Output directory"),
+    custom_target_xml: Optional[Path] = typer.Option(None, "--custom-target-xml", help="Custom MJCF XML file"),
+    custom_ee_body: Optional[str] = typer.Option(None, "--custom-ee-body", help="End-effector body name in XML"),
+    max_episodes: Optional[int] = typer.Option(None, "--max-episodes", help="Limit number of episodes processed"),
+    visualize: bool = typer.Option(False, "--visualize", "-v", help="Launch side-by-side 3D twin replay"),
+):
+    """Translates robot trajectories across hardware embodiments with full physics verification."""
+    target_label = custom_target_xml.stem if custom_target_xml else target_robot
+    console.print(f"[bold cyan]Translating[/bold cyan] {source_robot} ➔ {target_label}...")
+
+    summary, sample_pair = run_translation_pipeline(
+        input_uri=input_uri,
+        source_robot=source_robot,
+        target_robot=target_robot,
+        output_dir=output_dir,
+        custom_target_xml=custom_target_xml,
+        custom_ee_body=custom_ee_body,
+        max_episodes=max_episodes,
+    )
+
+    table = Table(title=f"RosettaBot Physics Audit ({source_robot} ➔ {target_label})")
+    table.add_column("Ep", justify="center")
+    table.add_column("Pos Err (mm)", justify="right")
+    table.add_column("Rot Err (deg)", justify="right")
+    table.add_column("Peak Vel (rad/s)", justify="right")
+    table.add_column("Collisions", justify="center")
+    table.add_column("Status", justify="center")
+
+    for ep in summary["episodes"]:
+        status = "[green]PASS[/green]" if ep["passed"] else f"[red]FAIL ({'; '.join(ep['failure_reasons'])})[/red]"
+        table.add_row(
+            str(ep["episode_index"]),
+            str(ep["mean_pos_error_mm"]),
+            str(ep["mean_rot_error_deg"]),
+            str(ep["peak_joint_vel_rad_s"]),
+            str(ep["self_collisions"]),
+            status,
+        )
+
+    console.print(table)
+    console.print(
+        f"[bold green]Yield:[/bold green] {summary['verified_episodes']}/{summary['total_episodes']} "
+        f"({summary['yield_percent']}%) verified."
+    )
+    if summary["output_dataset"]:
+        console.print(f"[bold]Saved dataset:[/bold] [underline]{summary['output_dataset']}[/underline]")
+
+    if visualize and sample_pair is not None:
+        console.print(
+            f"[yellow]Launching Side-by-Side 3D Twin Replay: {source_robot} (Left) vs {target_label} (Right)...[/yellow]"
+        )
+        _, _, src_spec = load_robot_model(source_robot)
+        _, _, tgt_spec = load_robot_model(
+            target_robot, custom_xml=custom_target_xml, custom_ee_body=custom_ee_body
+        )
+        src_traj, tgt_traj = sample_pair
+        launch_side_by_side_replay(src_spec, tgt_spec, src_traj, tgt_traj)
+
+if __name__ == "__main__":
+    app()
