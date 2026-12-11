@@ -13,7 +13,7 @@ Robot training data is trapped in hardware silos. **RosettaBot** translates mani
 ## Quickstart
 
 ```bash
-git clone https://github.com
+git clone  https://github.com/inheritancesoronnadi-bot/rosetta-bot.git
 cd rosetta-bot
 python -m venv venv
 source venv/bin/activate  # On Windows: .\venv\Scripts\activate
