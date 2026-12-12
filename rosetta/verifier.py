@@ -178,3 +178,56 @@ def render_side_by_side_video(
     renderer.close()
     imageio.mimsave(output_mp4, frames, fps=fps)
     return output_mp4
+
+def render_dataset_camera_views(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    spec: RobotSpec,
+    joint_trajectory: np.ndarray,
+    img_size: int = 224,
+) -> tuple[list[bytes], list[bytes]]:
+    """Renders synced overhead & side camera PNG bytes for VLA model training."""
+    import io
+    import imageio.v2 as imageio
+
+    model.vis.global_.offwidth = max(model.vis.global_.offwidth, img_size)
+    model.vis.global_.offheight = max(model.vis.global_.offheight, img_size)
+
+    qpos_idx = get_joint_qpos_indices(model, spec.joint_names)
+    renderer = mujoco.Renderer(model, height=img_size, width=img_size)
+
+    # Camera 1: Overhead workspace view
+    cam_top = mujoco.MjvCamera()
+    cam_top.lookat[:] = [0.25, 0.0, 0.25]
+    cam_top.distance = spec.workspace_radius * 1.8
+    cam_top.azimuth = 180
+    cam_top.elevation = -65
+
+    # Camera 2: Angled side view
+    cam_side = mujoco.MjvCamera()
+    cam_side.lookat[:] = [0.25, 0.0, 0.30]
+    cam_side.distance = spec.workspace_radius * 1.7
+    cam_side.azimuth = 135
+    cam_side.elevation = -25
+
+    top_pngs = []
+    side_pngs = []
+
+    for q in joint_trajectory:
+        data.qpos[qpos_idx] = q[: len(qpos_idx)]
+        mujoco.mj_fwdPosition(model, data)
+
+        # Render Top View
+        renderer.update_scene(data, camera=cam_top)
+        buf_top = io.BytesIO()
+        imageio.imwrite(buf_top, renderer.render(), format="png")
+        top_pngs.append(buf_top.getvalue())
+
+        # Render Side View
+        renderer.update_scene(data, camera=cam_side)
+        buf_side = io.BytesIO()
+        imageio.imwrite(buf_side, renderer.render(), format="png")
+        side_pngs.append(buf_side.getvalue())
+
+    renderer.close()
+    return top_pngs, side_pngs

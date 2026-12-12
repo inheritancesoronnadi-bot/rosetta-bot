@@ -81,6 +81,14 @@ def _orientation_error(current_mat: np.ndarray, target_mat: np.ndarray) -> np.nd
     mujoco.mju_quat2Vel(vel_err, quat_err, 1.0)
     return vel_err
 
+def _smooth_joint_trajectory(q_traj: np.ndarray) -> np.ndarray:
+    """Applies a gentle 3-frame temporal smoothing pass to eliminate micro-jitter."""
+    if len(q_traj) < 3:
+        return q_traj
+    smoothed = q_traj.copy()
+    smoothed[1:-1] = 0.25 * q_traj[:-2] + 0.50 * q_traj[1:-1] + 0.25 * q_traj[2:]
+    return smoothed
+
 def solve_6dof_ik_trajectory(
     model: mujoco.MjModel,
     data: mujoco.MjData,
@@ -88,14 +96,17 @@ def solve_6dof_ik_trajectory(
     target_positions: np.ndarray,
     target_rotations: np.ndarray,
     orientation_weight: float = 0.25,
-    damping: float = 1.5e-2,
+    damping: float = 2.0e-2,
     max_iters: int = 80,
     tol: float = 5e-4,
+    max_frame_delta: float = 0.12,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Full 6-DOF Damped Least-Squares IK with relative frame alignment & fast convergence."""
+    """Adaptive 6-DOF / 5-DOF IK with servo-safe velocity clamping & temporal smoothing."""
     qpos_idx = get_joint_qpos_indices(model, spec.joint_names)
     dof_idx = get_joint_dof_indices(model, spec.joint_names)
     ee_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, spec.ee_body_name)
+
+    effective_rot_weight = 0.01 if len(spec.joint_names) < 6 else orientation_weight
 
     mujoco.mj_resetData(model, data)
     if len(spec.home_qpos) == len(qpos_idx):
@@ -103,15 +114,14 @@ def solve_6dof_ik_trajectory(
     mujoco.mj_fwdPosition(model, data)
 
     R_home = data.xmat[ee_id].reshape(3, 3).copy()
+    q_prev_frame = data.qpos[qpos_idx].copy()
 
-    solved_qpos = []
-    pos_errors = []
-    rot_errors = []
+    raw_qpos = []
 
     jacp = np.zeros((3, model.nv))
     jacr = np.zeros((3, model.nv))
 
-    for target_pos, rel_rot in zip(target_positions, target_rotations):
+    for frame_idx, (target_pos, rel_rot) in enumerate(zip(target_positions, target_rotations)):
         desired_rot = rel_rot @ R_home
 
         for _ in range(max_iters):
@@ -120,20 +130,20 @@ def solve_6dof_ik_trajectory(
             curr_rot = data.xmat[ee_id].reshape(3, 3)
 
             err_pos = target_pos - curr_pos
-            err_rot = _orientation_error(curr_rot, desired_rot) * orientation_weight
+            err_rot = _orientation_error(curr_rot, desired_rot) * effective_rot_weight
             err_6d = np.concatenate([err_pos, err_rot])
 
-            if np.linalg.norm(err_pos) < tol and np.linalg.norm(err_rot) < (tol * 2):
+            if np.linalg.norm(err_pos) < tol:
                 break
 
             mujoco.mj_jacBody(model, data, jacp, jacr, ee_id)
-            J = np.vstack([jacp[:, dof_idx], jacr[:, dof_idx] * orientation_weight])
+            J = np.vstack([jacp[:, dof_idx], jacr[:, dof_idx] * effective_rot_weight])
 
             JJT = J @ J.T + (damping**2) * np.eye(6)
             dq = J.T @ np.linalg.solve(JJT, err_6d)
 
-            dq = np.clip(dq, -0.25, 0.25)
-            q_next = data.qpos[qpos_idx] + 0.75 * dq
+            dq = np.clip(dq, -0.20, 0.20)
+            q_next = data.qpos[qpos_idx] + 0.70 * dq
 
             for i, j_name in enumerate(spec.joint_names):
                 j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j_name)
@@ -143,12 +153,25 @@ def solve_6dof_ik_trajectory(
 
             data.qpos[qpos_idx] = q_next
 
+        # Enforce servo-safe maximum joint jump between consecutive frames (after frame 0 alignment)
+        q_solved = data.qpos[qpos_idx].copy()
+        if frame_idx > 0:
+            delta = np.clip(q_solved - q_prev_frame, -max_frame_delta, max_frame_delta)
+            q_solved = q_prev_frame + delta
+
+        data.qpos[qpos_idx] = q_solved
+        q_prev_frame = q_solved.copy()
+        raw_qpos.append(q_solved)
+
+    solved_qpos = _smooth_joint_trajectory(np.array(raw_qpos))
+
+    # Re-evaluate final smoothed tracking accuracy
+    pos_errors = []
+    rot_errors = []
+    for q_final, target_pos, rel_rot in zip(solved_qpos, target_positions, target_rotations):
+        data.qpos[qpos_idx] = q_final
         mujoco.mj_fwdPosition(model, data)
-        final_pos_err = float(np.linalg.norm(target_pos - data.xpos[ee_id]))
-        final_rot_err = float(np.linalg.norm(_orientation_error(data.xmat[ee_id].reshape(3, 3), desired_rot)))
+        pos_errors.append(float(np.linalg.norm(target_pos - data.xpos[ee_id])))
+        rot_errors.append(float(np.linalg.norm(_orientation_error(data.xmat[ee_id].reshape(3, 3), rel_rot @ R_home))))
 
-        solved_qpos.append(data.qpos[qpos_idx].copy())
-        pos_errors.append(final_pos_err)
-        rot_errors.append(final_rot_err)
-
-    return np.array(solved_qpos), np.array(pos_errors), np.array(rot_errors)
+    return solved_qpos, np.array(pos_errors), np.array(rot_errors)

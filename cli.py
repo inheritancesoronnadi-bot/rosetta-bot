@@ -4,10 +4,14 @@ import typer
 from rich.console import Console
 from rich.table import Table
 from rosetta.adapters import SUPPORTED_ROBOTS, load_robot_model
-from rosetta.pipeline import generate_sample_source_dataset, run_translation_pipeline
+from rosetta.pipeline import (
+    generate_sample_source_dataset,
+    run_translation_pipeline,
+    run_video_to_robot_pipeline,
+)
 from rosetta.verifier import launch_side_by_side_replay, render_side_by_side_video
 
-app = typer.Typer(help="RosettaBot v1.0: Cross-Embodiment 6-DOF Robot Data Translator")
+app = typer.Typer(help="RosettaBot v1.1: Cross-Embodiment 6-DOF Robot & Human-Video Translator")
 console = Console()
 
 @app.command()
@@ -41,6 +45,7 @@ def translate(
     custom_target_xml: Optional[Path] = typer.Option(None, "--custom-target-xml", help="Custom MJCF XML file"),
     custom_ee_body: Optional[str] = typer.Option(None, "--custom-ee-body", help="End-effector body name in XML"),
     max_episodes: Optional[int] = typer.Option(None, "--max-episodes", help="Limit number of episodes processed"),
+    render_cameras: bool = typer.Option(False, "--render-cameras", help="Render synced top & side camera PNGs into dataset"),
     visualize: bool = typer.Option(False, "--visualize", "-v", help="Launch side-by-side 3D twin replay"),
     save_video: Optional[Path] = typer.Option(None, "--save-video", help="Export HD side-by-side MP4 video"),
 ):
@@ -56,6 +61,7 @@ def translate(
         custom_target_xml=custom_target_xml,
         custom_ee_body=custom_ee_body,
         max_episodes=max_episodes,
+        render_cameras=render_cameras,
     )
 
     table = Table(title=f"RosettaBot Physics Audit ({source_robot} ➔ {target_label})")
@@ -100,6 +106,37 @@ def translate(
         if visualize:
             console.print("[yellow]Launching interactive 3D replay (close window to exit)...[/yellow]")
             launch_side_by_side_replay(src_spec, tgt_spec, src_traj, tgt_traj)
+
+@app.command()
+def from_video(
+    video: Path = typer.Option(..., "--video", "-v", help="Path to human hand MP4 video"),
+    target_robot: str = typer.Option("ur5e", "--target", "-t", help="Target robot key"),
+    output_dir: Path = typer.Option(Path("output/video_run"), "--output", "-o", help="Output directory"),
+    render_cameras: bool = typer.Option(False, "--render-cameras", help="Render synced robot camera views"),
+    visualize: bool = typer.Option(False, "--visualize", help="Replay generated robot trajectory in 3D"),
+):
+    """Converts a human hand video (MP4) directly into a verified robot training dataset."""
+    console.print(f"[bold cyan]Extracting 3D hand motion from[/bold cyan] {video} ➔ {target_robot}...")
+    summary, tgt_traj = run_video_to_robot_pipeline(
+        video_path=video,
+        target_robot=target_robot,
+        output_dir=output_dir,
+        render_cameras=render_cameras,
+    )
+
+    ep = summary["episodes"][0]
+    status = "[green]PASS[/green]" if ep["passed"] else f"[red]FAIL ({'; '.join(ep['failure_reasons'])})[/red]"
+    console.print(
+        f"[bold]Frames:[/bold] {summary['total_frames']} | "
+        f"[bold]Pos Err:[/bold] {ep['mean_pos_error_mm']}mm | "
+        f"[bold]Status:[/bold] {status}"
+    )
+    if summary["output_dataset"]:
+        console.print(f"[bold green]✓ Saved robot dataset:[/bold green] {summary['output_dataset']}")
+
+    if visualize and tgt_traj is not None:
+        _, _, tgt_spec = load_robot_model(target_robot)
+        launch_side_by_side_replay(tgt_spec, tgt_spec, tgt_traj, tgt_traj)
 
 if __name__ == "__main__":
     app()

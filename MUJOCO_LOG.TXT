@@ -16,3 +16,16 @@ integrator: parent has 0 (default), child has 3, keeping parent value
 WARNING Fri Dec 11 18:31:36 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
 integrator: parent has 0 (default), child has 3, keeping parent value
 
+WARNING Sat Dec 12 14:11:14 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Sat Dec 12 14:11:14 2026: Attach conflict when attaching 'so_arm100', policy is 'warning'
+impratio: parent has 1 (default), child has 10, keeping parent value
+cone: parent has 0 (default), child has 1, keeping parent value
+
+WARNING Sat Dec 12 15:20:47 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Sat Dec 12 15:20:47 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+

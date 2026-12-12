@@ -4,7 +4,6 @@ from typing import List, Optional
 import mujoco
 from robot_descriptions.loaders.mujoco import load_robot_description
 
-
 @dataclass
 class RobotSpec:
     name: str
@@ -14,7 +13,6 @@ class RobotSpec:
     home_qpos: List[float]
     description_name: Optional[str] = None
     xml_path: Optional[str] = None
-
 
 SUPPORTED_ROBOTS = {
     "franka_panda": RobotSpec(
@@ -39,6 +37,35 @@ SUPPORTED_ROBOTS = {
         ],
         workspace_radius=0.850,
         home_qpos=[0.0, -1.57, 1.57, -1.57, -1.57, 0.0],
+    ),
+    "so100": RobotSpec(
+        name="so100",
+        description_name="so_arm100_mj_description",
+        ee_body_name="Fixed_Jaw",
+        joint_names=[
+            "Rotation",
+            "Pitch",
+            "Elbow",
+            "Wrist_Pitch",
+            "Wrist_Roll",
+        ],
+        workspace_radius=0.320,
+        home_qpos=[0.0, -0.8, 1.0, 0.4, 0.0],
+    ),
+    "widowx": RobotSpec(
+        name="widowx",
+        description_name="wx250s_mj_description",
+        ee_body_name="wx250s/gripper_link",
+        joint_names=[
+            "waist",
+            "shoulder",
+            "elbow",
+            "forearm_roll",
+            "wrist_angle",
+            "wrist_rotate",
+        ],
+        workspace_radius=0.650,
+        home_qpos=[0.0, -0.6, 0.6, 0.0, 0.5, 0.0],
     ),
     "kuka_iiwa": RobotSpec(
         name="kuka_iiwa",
@@ -66,7 +93,6 @@ SUPPORTED_ROBOTS = {
     ),
 }
 
-
 def load_robot_model(
     robot_key: str,
     custom_xml: Optional[Path] = None,
@@ -80,12 +106,11 @@ def load_robot_model(
         model = mujoco.MjModel.from_xml_path(str(xml_file))
         data = mujoco.MjData(model)
 
-        # Auto-discover movable hinge/slide joints
         joint_names = []
         for j_id in range(model.njnt):
             if model.jnt_type[j_id] in (mujoco.mjtJoint.mjJNT_HINGE, mujoco.mjtJoint.mjJNT_SLIDE):
                 name = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j_id)
-                if name and "finger" not in name.lower() and "gripper" not in name.lower():
+                if name and "finger" not in name.lower() and "gripper" not in name.lower() and "jaw" not in name.lower():
                     joint_names.append(name)
 
         ee_body = custom_ee_body or mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_BODY, model.nbody - 1)
