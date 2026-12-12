@@ -1,21 +1,21 @@
 # RosettaBot 🤖🔄
-[![Open In Colab](https://google.com)](https://google.com)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/inheritancesoronnadi-bot/rosetta-bot/blob/main/demo.ipynb)
 
 **Cross-Embodiment 6-DOF Robot Trajectory Translator, Human-Video-to-Robot Converter & MuJoCo Physics Verifier**
 
 Robot training data is trapped in hardware silos. **RosettaBot** translates manipulation trajectories recorded on one robot arm (or a plain smartphone video of a human hand) into verified, collision-free, multimodal datasets for completely different robot hardware—audited in MuJoCo physics before export.
 
-## What's New in v1.1
+## Features (v1.1)
 - **7 Supported Robot Arms + Custom XML:** `franka_panda`, `ur5e`, `so100` (5-DOF low-cost arm), `widowx`, `kuka_iiwa`, `kinova_gen3`, and `sawyer`—or pass any custom MJCF XML (`--custom-target-xml`).
 - **Multimodal Camera Frame Rendering (`--render-cameras`):** Automatically renders synced overhead & angled side camera PNG views into your exported Parquet dataset for Vision-Language-Action (VLA) models.
 - **Human-Video-to-Robot (`from-video`):** Extracts 3D wrist & pinch actions from smartphone MP4 videos via MediaPipe and converts them into verified robot episodes.
 - **HD Side-by-Side Twin Video Export (`--save-video`):** Renders side-by-side 3D comparison MP4s headlessly.
 - **Production REST API (`api.py`):** Ready-to-deploy FastAPI server with Swagger docs (`/docs`).
 
-## Quickstart (Local)
+## Quickstart
 
 ```bash
-git clone  https://github.com/inheritancesoronnadi-bot/rosetta-bot.git
+git clone https://github.com/inheritancesoronnadi-bot/rosetta-bot.git
 cd rosetta-bot
 python -m venv venv
 source venv/bin/activate  # On Windows: .\venv\Scripts\activate
