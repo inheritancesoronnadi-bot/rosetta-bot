@@ -1,16 +1,18 @@
 # RosettaBot 🤖🔄
-**Cross-Embodiment 6-DOF Robot Trajectory Translator & Physics Verifier**
+[![Open In Colab](https://google.com)](https://google.com)
 
-Robot training data is trapped in hardware silos. **RosettaBot** translates manipulation trajectories recorded on one robot arm (e.g., 7-DOF Franka Panda) into verified, collision-free trajectories for completely different robot hardware (e.g., 6-DOF UR5e, KUKA iiwa, Kinova Gen3, Sawyer, or custom MJCF models)—verified in MuJoCo physics before export.
+**Cross-Embodiment 6-DOF Robot Trajectory Translator, Human-Video-to-Robot Converter & MuJoCo Physics Verifier**
 
-## Features
-- **Full 6-DOF Kinematic Retargeting:** Extracts end-effector position & relative orientation via Forward Kinematics and solves damped least-squares Inverse Kinematics for target hardware.
-- **Workspace Scaling & Clamping:** Automatically adapts trajectories across different arm reaches and mounting offsets.
-- **Automated Physics Audit:** Rejects trajectories with self-collisions, joint limit violations, or unsafe velocity spikes.
-- **Side-by-Side 3D Twin Replay:** Visualizes source and target robots executing tasks in sync inside MuJoCo.
-- **Hugging Face & Parquet Native:** Ingests local `.parquet` or `hf://` datasets and exports clean, ready-to-train Parquet files + JSON verification reports.
+Robot training data is trapped in hardware silos. **RosettaBot** translates manipulation trajectories recorded on one robot arm (or a plain smartphone video of a human hand) into verified, collision-free, multimodal datasets for completely different robot hardware—audited in MuJoCo physics before export.
 
-## Quickstart
+## What's New in v1.1
+- **7 Supported Robot Arms + Custom XML:** `franka_panda`, `ur5e`, `so100` (5-DOF low-cost arm), `widowx`, `kuka_iiwa`, `kinova_gen3`, and `sawyer`—or pass any custom MJCF XML (`--custom-target-xml`).
+- **Multimodal Camera Frame Rendering (`--render-cameras`):** Automatically renders synced overhead & angled side camera PNG views into your exported Parquet dataset for Vision-Language-Action (VLA) models.
+- **Human-Video-to-Robot (`from-video`):** Extracts 3D wrist & pinch actions from smartphone MP4 videos via MediaPipe and converts them into verified robot episodes.
+- **HD Side-by-Side Twin Video Export (`--save-video`):** Renders side-by-side 3D comparison MP4s headlessly.
+- **Production REST API (`api.py`):** Ready-to-deploy FastAPI server with Swagger docs (`/docs`).
+
+## Quickstart (Local)
 
 ```bash
 git clone  https://github.com/inheritancesoronnadi-bot/rosetta-bot.git
@@ -22,11 +24,9 @@ pip install -r requirements.txt
 # 1. Generate a sample 7-DOF Franka Panda dataset
 python cli.py init-demo --output data/franka_demo.parquet --episodes 5
 
-# 2. Translate to 6-DOF UR5e, audit physics & launch 3D side-by-side replay
-python cli.py translate --input data/franka_demo.parquet --source franka_panda --target ur5e --visualize
-```
+# 2. Translate to 6-DOF UR5e (or 5-DOF SO-100) + render synced camera views + export MP4
+python cli.py translate --input data/franka_demo.parquet --source franka_panda --target ur5e --render-cameras --save-video rosetta_demo.mp4
 
-## Roadmap
-- [ ] Add low-cost open-source arms (`SO-100`, `WidowX`, `ALOHA` bimanual)
-- [ ] Visual wrist-camera re-rendering & background augmentation
-- [ ] Hosted Cloud Batch Translation API for large-scale datasets
+# 3. Convert a human hand MP4 video directly into a verified robot dataset
+python cli.py from-video --video hand_demo.mp4 --target ur5e --render-cameras
+```
