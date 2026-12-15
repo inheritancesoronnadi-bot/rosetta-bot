@@ -180,7 +180,7 @@ def execute_workcell_trajectory(
         cube_curr = data.xpos[cube_body_id]
         dist_to_cube = float(np.linalg.norm(pinch_point - cube_curr))
 
-        if grip_cmd > 0.5 and dist_to_cube < 0.065:
+        if grip_cmd > 0.5 and dist_to_cube < 0.095:
             grasped = True
         elif grip_cmd < 0.5:
             grasped = False

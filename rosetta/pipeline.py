@@ -102,6 +102,12 @@ def run_translation_pipeline(
         metrics["episode_index"] = int(ep_id)
         episode_reports.append(metrics)
 
+    if sample_pair is None:
+        sample_pair = (src_q, tgt_q)
+
+    if metrics["passed"]:
+
+
         if metrics["passed"]:
             if sample_pair is None:
                 sample_pair = (src_q, tgt_q)
