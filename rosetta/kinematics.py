@@ -2,14 +2,22 @@ import numpy as np
 import mujoco
 from rosetta.adapters import RobotSpec
 
-def get_joint_qpos_indices(model: mujoco.MjModel, joint_names: list[str]) -> list[int]:
+def get_joint_qpos_indices(model: mujoco.MjModel, joint_names: List[str]) -> np.ndarray:
+    all_jnts = {
+        (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j_id) or ""): j_id
+        for j_id in range(model.njnt)
+    }
     indices = []
     for name in joint_names:
-        j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        j_id = all_jnts.get(name, -1)
+        if j_id == -1:
+            matches = [jid for jname, jid in all_jnts.items() if jname.endswith("/" + name)]
+            j_id = matches[0] if matches else -1
         if j_id == -1:
             raise ValueError(f"Joint '{name}' not found in MuJoCo model.")
         indices.append(model.jnt_qposadr[j_id])
-    return indices
+    return np.array(indices, dtype=int)
+
 
 def get_joint_dof_indices(model: mujoco.MjModel, joint_names: list[str]) -> list[int]:
     indices = []

@@ -32,12 +32,13 @@ def verify_trajectory_physics(
             if body1 > 1 and body2 > 1 and abs(body1 - body2) > 2:
                 self_collisions += 1
 
-    if len(joint_trajectory) > 2:
+    if len(joint_trajectory) > 2 and joint_trajectory.shape[1] > 0:
         dt = 1.0 / fps
         velocities = np.abs(np.diff(joint_trajectory[1:], axis=0)) / dt
-        peak_vel = float(np.max(velocities))
+        peak_vel = float(np.max(velocities)) if velocities.size > 0 else 0.0
     else:
         peak_vel = 0.0
+
 
     mean_pos_err = float(np.mean(pos_errors))
     peak_pos_err = float(np.max(pos_errors))
