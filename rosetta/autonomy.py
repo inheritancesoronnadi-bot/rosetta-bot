@@ -169,7 +169,7 @@ def execute_workcell_trajectory(
     grasped = False
     min_cube_z = TABLE_TOP_Z + 0.021
     max_lift_above_table = 0.0
-    carry_offset = np.array([0.0, 0.0, -(max(abs(spec.ee_tip_offset_z), 0.055) + 0.035)])
+    carry_offset = np.array([0.0, 0.0, -(max(abs(spec.ee_tip_offset_z), 0.055) + 0.015)])
 
     for q_des, grip_cmd in zip(q_traj, grip_traj):
         data.qpos[qpos_idx] = q_des
