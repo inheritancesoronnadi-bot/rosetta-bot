@@ -29,3 +29,109 @@ integrator: parent has 0 (default), child has 3, keeping parent value
 WARNING Sat Dec 12 15:20:47 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
 integrator: parent has 0 (default), child has 3, keeping parent value
 
+WARNING Mon Dec 14 16:01:45 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 16:01:45 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 16:28:54 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 16:28:54 2026: Attach conflict when attaching 'so_arm100', policy is 'warning'
+impratio: parent has 1 (default), child has 10, keeping parent value
+cone: parent has 0 (default), child has 1, keeping parent value
+
+WARNING Mon Dec 14 16:30:15 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 16:30:15 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 16:31:57 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 16:31:57 2026: Attach conflict when attaching 'iiwa14', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 17:01:27 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 17:01:27 2026: Attach conflict when attaching 'sawyer', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 23:05:31 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 23:05:31 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 23:07:29 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 23:07:29 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 23:35:40 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 23:35:40 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 23:37:34 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Mon Dec 14 23:37:34 2026: Attach conflict when attaching 'so_arm100', policy is 'warning'
+impratio: parent has 1 (default), child has 10, keeping parent value
+cone: parent has 0 (default), child has 1, keeping parent value
+
+WARNING Tue Dec 15 14:25:53 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:25:53 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:31:24 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:31:24 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:34:23 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:34:23 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:35:07 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:35:07 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:36:32 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:36:32 2026: Attach conflict when attaching 'so_arm100', policy is 'warning'
+impratio: parent has 1 (default), child has 10, keeping parent value
+cone: parent has 0 (default), child has 1, keeping parent value
+
+WARNING Tue Dec 15 14:48:38 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 14:48:38 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 15:03:45 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 15:03:45 2026: Attach conflict when attaching 'ur5e', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 15:23:19 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 15:23:19 2026: Attach conflict when attaching 'aloha_scene', policy is 'warning'
+impratio: parent has 1 (default), child has 10, keeping parent value
+cone: parent has 0 (default), child has 1, keeping parent value
+

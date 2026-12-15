@@ -14,23 +14,32 @@ from rosetta.loaders import load_source_dataframe
 from rosetta.verifier import render_dataset_camera_views, verify_trajectory_physics
 from rosetta.video_extractor import extract_human_hand_trajectory
 
-def generate_sample_source_dataset(output_path: Path, num_episodes: int = 5, steps: int = 120) -> Path:
-    """Generates a realistic multi-episode Franka Panda pick-and-place Parquet dataset."""
+def generate_sample_source_dataset(
+    output_path: Path,
+    num_episodes: int = 5,
+    steps: int = 120,
+    source_robot: str = "franka_panda",
+) -> Path:
+    """Generates a realistic multi-episode Parquet dataset for any built-in source robot."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    _, _, spec = load_robot_model(source_robot)
+    dof = len(spec.joint_names)
+    home = np.array(spec.home_qpos[:dof], dtype=float)
     records = []
 
     for ep in range(num_episodes):
         t = np.linspace(0, 2 * np.pi, steps)
         phase = ep * 0.12
-        q = np.column_stack([
-            0.35 * np.sin(t + phase),
-            -0.785 + 0.20 * np.cos(t),
-            0.12 * np.sin(t),
-            -2.356 + 0.25 * np.sin(t),
-            0.05 * np.cos(t),
-            1.571 + 0.20 * np.cos(t),
-            0.785 * np.ones_like(t),
-        ])
+        q = np.tile(home, (steps, 1))
+        if dof >= 1:
+            q[:, 0] += 0.30 * np.sin(t + phase)
+        if dof >= 2:
+            q[:, 1] += 0.18 * np.cos(t)
+        if dof >= 3:
+            q[:, 2] += 0.15 * np.sin(t)
+        if dof >= 4:
+            q[:, 3] += 0.15 * np.cos(t)
+
         gripper = (np.sin(t) > 0).astype(float)
 
         for step_idx in range(steps):
@@ -56,7 +65,6 @@ def run_translation_pipeline(
     max_episodes: Optional[int] = None,
     render_cameras: bool = False,
 ) -> tuple[dict, Optional[tuple[np.ndarray, np.ndarray]]]:
-    """Executes Cross-Embodiment 6-DOF Translation + Physics Verification + Parquet Export."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
     src_model, src_data, src_spec = load_robot_model(source_robot)
@@ -154,7 +162,6 @@ def run_video_to_robot_pipeline(
     custom_ee_body: Optional[str] = None,
     render_cameras: bool = False,
 ) -> tuple[dict, Optional[np.ndarray]]:
-    """Converts a human hand MP4 video directly into a physics-verified robot dataset."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
     tgt_model, tgt_data, tgt_spec = load_robot_model(
@@ -162,12 +169,10 @@ def run_video_to_robot_pipeline(
     )
     tgt_home_pos = get_home_ee_pos(tgt_model, tgt_data, tgt_spec)
 
-    # Keep human hand motion cleanly within an 18cm safe radius around neutral home pose
     deltas, gripper_vals, fps = extract_human_hand_trajectory(
         video_path, workspace_scale_m=0.18
     )
     mapped_pos = tgt_home_pos + deltas
-
     identity_rots = np.repeat(np.eye(3)[None, :, :], len(mapped_pos), axis=0)
 
     tgt_q, pos_errors, rot_errors = solve_6dof_ik_trajectory(
