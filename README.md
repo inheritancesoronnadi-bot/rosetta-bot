@@ -1,5 +1,5 @@
 # RosettaBot v1.3 🤖🔄
-[![Open In Colab](https://google.com)](https://github.com/inheritancesoronnadi-bot/rosetta-bot.git)
+[![Open In Colab]( https://github.com/inheritancesoronnadi-bot/rosetta-bot.git)](https://github.com/inheritancesoronnadi-bot/rosetta-bot.git)
 
 **Cross-Embodiment 6-DOF Robot Compiler, Closed-Loop Physics Verifier, Continual Learning Flywheel & Human-Video-to-Robot Studio**
 
