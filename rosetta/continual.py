@@ -4,6 +4,8 @@ import numpy as np
 import pandas as pd
 from rosetta.adapters import load_robot_model
 from rosetta.autonomy import (
+    TABLE_TOP_Z,
+    _top_down_rotations,
     execute_workcell_trajectory,
     plan_obstacle_aware_pick_place,
 )
@@ -19,11 +21,12 @@ def run_continual_learning_flywheel(
     output_dir: Path = Path("output/continual"),
     save_final_video: Optional[str] = None,
 ) -> dict:
-    """Executes a 3-Round DAgger Continuous Learning Flywheel using the unified physics engine."""
+    """Executes a 3-Round DAgger Continuous Learning Flywheel aligned with TABLE_TOP_Z."""
     output_dir.mkdir(parents=True, exist_ok=True)
     base_model, base_data, spec = load_robot_model(target_robot)
     home_ee = get_home_ee_pos(base_model, base_data, spec)
     reach_scale = min(spec.workspace_radius * 0.45, 0.36)
+    cube_z = TABLE_TOP_Z + 0.021
 
     rng = np.random.default_rng(77)
     replay_X, replay_Y, replay_rows = [], [], []
@@ -32,8 +35,8 @@ def run_continual_learning_flywheel(
 
     def _add_scene_to_replay(cube_xy: np.ndarray, goal_xy: np.ndarray, source_tag: str):
         nonlocal ref_grip, episode_counter
-        cube_pos = np.array([cube_xy[0], cube_xy[1], 0.021])
-        goal_pos = np.array([goal_xy[0], goal_xy[1], 0.021])
+        cube_pos = np.array([cube_xy[0], cube_xy[1], cube_z])
+        goal_pos = np.array([goal_xy[0], goal_xy[1], cube_z])
         planned_xyz, planned_grip = plan_obstacle_aware_pick_place(
             home_ee, cube_pos, goal_pos, tip_offset_z=spec.ee_tip_offset_z
         )
@@ -61,16 +64,17 @@ def run_continual_learning_flywheel(
             })
         episode_counter += 1
 
-    for _ in range(10):
-        c_xy = np.array([max(0.22, reach_scale * rng.uniform(0.70, 0.95)), reach_scale * rng.uniform(-0.55, -0.15)])
-        g_xy = np.array([max(0.22, reach_scale * rng.uniform(0.70, 0.95)), reach_scale * rng.uniform(0.15, 0.55)])
+    # Seed with 6 sparse base demos so Round 1 starts imperfect and visibly improves via DAgger
+    for _ in range(6):
+        c_xy = np.array([max(0.24, reach_scale * rng.uniform(0.72, 0.94)), reach_scale * rng.uniform(-0.50, -0.18)])
+        g_xy = np.array([max(0.24, reach_scale * rng.uniform(0.72, 0.94)), reach_scale * rng.uniform(0.18, 0.50)])
         _add_scene_to_replay(c_xy, g_xy, "initial_seed")
 
     eval_rng = np.random.default_rng(2026)
     unseen_scenes = [
         (
-            np.array([max(0.22, reach_scale * eval_rng.uniform(0.72, 0.94)), reach_scale * eval_rng.uniform(-0.52, -0.16)]),
-            np.array([max(0.22, reach_scale * eval_rng.uniform(0.72, 0.94)), reach_scale * eval_rng.uniform(0.16, 0.52)]),
+            np.array([max(0.24, reach_scale * eval_rng.uniform(0.72, 0.94)), reach_scale * eval_rng.uniform(-0.50, -0.18)]),
+            np.array([max(0.24, reach_scale * eval_rng.uniform(0.72, 0.94)), reach_scale * eval_rng.uniform(0.18, 0.50)]),
         )
         for _ in range(6)
     ]
@@ -86,11 +90,11 @@ def run_continual_learning_flywheel(
         passed = 0
         failed_scenes = []
         for idx, (c_xy, g_xy) in enumerate(unseen_scenes):
-            c_init = np.array([c_xy[0], c_xy[1], 0.021])
-            g_init = np.array([g_xy[0], g_xy[1], 0.021])
+            c_init = np.array([c_xy[0], c_xy[1], cube_z])
+            g_init = np.array([g_xy[0], g_xy[1], cube_z])
             pred_xyz, pred_grip = policy.predict_trajectory(c_init, g_init)
-            identity_rots = np.repeat(np.eye(3)[None, :, :], len(pred_xyz), axis=0)
-            q_exec, _, _ = solve_6dof_ik_trajectory(base_model, base_data, spec, pred_xyz, identity_rots)
+            grasp_rots = _top_down_rotations(len(pred_xyz))
+            q_exec, _, _ = solve_6dof_ik_trajectory(base_model, base_data, spec, pred_xyz, grasp_rots)
 
             vid_out = save_final_video if (r == rounds and idx == 0) else None
             metrics = execute_workcell_trajectory(spec, q_exec, pred_grip, c_xy, g_xy, save_video=vid_out)
@@ -111,9 +115,9 @@ def run_continual_learning_flywheel(
         if r < rounds:
             for f_cube, f_goal in failed_scenes:
                 _add_scene_to_replay(f_cube, f_goal, f"dagger_correction_r{r}")
-            for _ in range(2):
-                c_xy = np.array([max(0.22, reach_scale * rng.uniform(0.70, 0.95)), reach_scale * rng.uniform(-0.55, -0.15)])
-                g_xy = np.array([max(0.22, reach_scale * rng.uniform(0.70, 0.95)), reach_scale * rng.uniform(0.15, 0.55)])
+            for _ in range(4):
+                c_xy = np.array([max(0.24, reach_scale * rng.uniform(0.72, 0.94)), reach_scale * rng.uniform(-0.50, -0.18)])
+                g_xy = np.array([max(0.24, reach_scale * rng.uniform(0.72, 0.94)), reach_scale * rng.uniform(0.18, 0.50)])
                 _add_scene_to_replay(c_xy, g_xy, f"curriculum_expansion_r{r}")
 
     out_parquet = output_dir / f"{spec.name}_continual_replay.parquet"

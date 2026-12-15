@@ -1,3 +1,4 @@
+from typing import List
 import numpy as np
 import mujoco
 from rosetta.adapters import RobotSpec
@@ -18,35 +19,29 @@ def get_joint_qpos_indices(model: mujoco.MjModel, joint_names: List[str]) -> np.
         indices.append(model.jnt_qposadr[j_id])
     return np.array(indices, dtype=int)
 
-
-def get_joint_dof_indices(model: mujoco.MjModel, joint_names: list[str]) -> list[int]:
+def get_joint_dof_indices(model: mujoco.MjModel, joint_names: List[str]) -> np.ndarray:
+    all_jnts = {
+        (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_JOINT, j_id) or ""): j_id
+        for j_id in range(model.njnt)
+    }
     indices = []
     for name in joint_names:
-        j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
+        j_id = all_jnts.get(name, -1)
+        if j_id == -1:
+            matches = [jid for jname, jid in all_jnts.items() if jname.endswith("/" + name)]
+            j_id = matches[0] if matches else -1
+        if j_id == -1:
+            raise ValueError(f"Joint '{name}' not found in MuJoCo model.")
         indices.append(model.jnt_dofadr[j_id])
-    return indices
+    return np.array(indices, dtype=int)
 
 def get_home_ee_pos(model: mujoco.MjModel, data: mujoco.MjData, spec: RobotSpec) -> np.ndarray:
-    """Computes the 3D end-effector position when the robot is in its neutral home posture."""
     qpos_idx = get_joint_qpos_indices(model, spec.joint_names)
     ee_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, spec.ee_body_name)
     mujoco.mj_resetData(model, data)
-    if len(spec.home_qpos) == len(qpos_idx):
-        data.qpos[qpos_idx] = np.array(spec.home_qpos)
+    data.qpos[qpos_idx] = np.array(spec.home_qpos[: len(qpos_idx)])
     mujoco.mj_fwdPosition(model, data)
     return data.xpos[ee_id].copy()
-
-def retarget_workspace_positions(
-    src_positions: np.ndarray,
-    src_home_pos: np.ndarray,
-    tgt_home_pos: np.ndarray,
-    source_radius: float,
-    target_radius: float,
-) -> np.ndarray:
-    """Maps 3D motion relative to each robot's home posture so base mounts & axes never clash."""
-    scale = target_radius / max(source_radius, 1e-6)
-    deltas = (src_positions - src_home_pos) * scale
-    return tgt_home_pos + deltas
 
 def extract_ee_trajectory(
     model: mujoco.MjModel,
@@ -54,48 +49,30 @@ def extract_ee_trajectory(
     spec: RobotSpec,
     joint_trajectory: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Forward Kinematics: Extracts 3D positions (T, 3) and relative rotation matrices (T, 3, 3)."""
     qpos_idx = get_joint_qpos_indices(model, spec.joint_names)
     ee_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, spec.ee_body_name)
-    if ee_id == -1:
-        raise ValueError(f"End-effector body '{spec.ee_body_name}' not found.")
+    steps = len(joint_trajectory)
+    ee_positions = np.zeros((steps, 3))
+    ee_rotations = np.zeros((steps, 3, 3))
 
-    positions = []
-    rot_matrices = []
-    R_init_inv = None
-
-    for i, q in enumerate(joint_trajectory):
-        q_arm = q[: len(qpos_idx)]
-        data.qpos[qpos_idx] = q_arm
+    for t in range(steps):
+        data.qpos[qpos_idx] = joint_trajectory[t]
         mujoco.mj_fwdPosition(model, data)
-        pos = data.xpos[ee_id].copy()
-        rot = data.xmat[ee_id].reshape(3, 3).copy()
+        ee_positions[t] = data.xpos[ee_id].copy()
+        ee_rotations[t] = data.xmat[ee_id].reshape(3, 3).copy()
 
-        if i == 0:
-            R_init_inv = rot.T
-        rel_rot = rot @ R_init_inv
+    return ee_positions, ee_rotations
 
-        positions.append(pos)
-        rot_matrices.append(rel_rot)
-
-    return np.array(positions), np.array(rot_matrices)
-
-def _orientation_error(current_mat: np.ndarray, target_mat: np.ndarray) -> np.ndarray:
-    """Computes 3D axis-angle rotation error vector between current and target orientation."""
-    R_err = target_mat @ current_mat.T
-    quat_err = np.zeros(4)
-    mujoco.mju_mat2Quat(quat_err, R_err.flatten())
-    vel_err = np.zeros(3)
-    mujoco.mju_quat2Vel(vel_err, quat_err, 1.0)
-    return vel_err
-
-def _smooth_joint_trajectory(q_traj: np.ndarray) -> np.ndarray:
-    """Applies a gentle 3-frame temporal smoothing pass to eliminate micro-jitter."""
-    if len(q_traj) < 3:
-        return q_traj
-    smoothed = q_traj.copy()
-    smoothed[1:-1] = 0.25 * q_traj[:-2] + 0.50 * q_traj[1:-1] + 0.25 * q_traj[2:]
-    return smoothed
+def retarget_workspace_positions(
+    src_positions: np.ndarray,
+    src_home_pos: np.ndarray,
+    tgt_home_pos: np.ndarray,
+    src_radius: float,
+    tgt_radius: float,
+) -> np.ndarray:
+    scale = min(tgt_radius / max(src_radius, 1e-6), 1.05)
+    deltas = (src_positions - src_home_pos) * scale
+    return tgt_home_pos + deltas
 
 def solve_6dof_ik_trajectory(
     model: mujoco.MjModel,
@@ -103,83 +80,64 @@ def solve_6dof_ik_trajectory(
     spec: RobotSpec,
     target_positions: np.ndarray,
     target_rotations: np.ndarray,
-    orientation_weight: float = 0.25,
-    damping: float = 2.0e-2,
     max_iters: int = 80,
-    tol: float = 5e-4,
-    max_frame_delta: float = 0.12,
+    tol: float = 1e-3,
+    damping: float = 1e-2,
+    rot_weight: float = 0.25,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Adaptive 6-DOF / 5-DOF IK with servo-safe velocity clamping & temporal smoothing."""
     qpos_idx = get_joint_qpos_indices(model, spec.joint_names)
     dof_idx = get_joint_dof_indices(model, spec.joint_names)
     ee_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, spec.ee_body_name)
 
-    effective_rot_weight = 0.01 if len(spec.joint_names) < 6 else orientation_weight
+    n_dof = len(qpos_idx)
+    q_min = np.array([model.jnt_range[model.jnt_dofadr[d], 0] if model.jnt_limited[model.jnt_dofadr[d]] else -np.pi for d in dof_idx])
+    q_max = np.array([model.jnt_range[model.jnt_dofadr[d], 1] if model.jnt_limited[model.jnt_dofadr[d]] else np.pi for d in dof_idx])
+
+    steps = len(target_positions)
+    solved_q = np.zeros((steps, n_dof))
+    pos_errors = np.zeros(steps)
+    rot_errors = np.zeros(steps)
 
     mujoco.mj_resetData(model, data)
-    if len(spec.home_qpos) == len(qpos_idx):
-        data.qpos[qpos_idx] = np.array(spec.home_qpos)
-    mujoco.mj_fwdPosition(model, data)
-
-    R_home = data.xmat[ee_id].reshape(3, 3).copy()
-    q_prev_frame = data.qpos[qpos_idx].copy()
-
-    raw_qpos = []
-
+    q_curr = np.clip(np.array(spec.home_qpos[:n_dof], dtype=float), q_min, q_max)
     jacp = np.zeros((3, model.nv))
     jacr = np.zeros((3, model.nv))
 
-    for frame_idx, (target_pos, rel_rot) in enumerate(zip(target_positions, target_rotations)):
-        desired_rot = rel_rot @ R_home
+    for t in range(steps):
+        p_des = target_positions[t]
+        r_des = target_rotations[t]
 
         for _ in range(max_iters):
+            data.qpos[qpos_idx] = q_curr
             mujoco.mj_fwdPosition(model, data)
-            curr_pos = data.xpos[ee_id]
-            curr_rot = data.xmat[ee_id].reshape(3, 3)
 
-            err_pos = target_pos - curr_pos
-            err_rot = _orientation_error(curr_rot, desired_rot) * effective_rot_weight
-            err_6d = np.concatenate([err_pos, err_rot])
+            p_cur = data.xpos[ee_id]
+            r_cur = data.xmat[ee_id].reshape(3, 3)
 
-            if np.linalg.norm(err_pos) < tol:
+            err_p = p_des - p_cur
+            r_err_mat = r_des @ r_cur.T
+            err_r = 0.5 * np.array([
+                r_err_mat[2, 1] - r_err_mat[1, 2],
+                r_err_mat[0, 2] - r_err_mat[2, 0],
+                r_err_mat[1, 0] - r_err_mat[0, 1],
+            ])
+
+            if np.linalg.norm(err_p) < tol and np.linalg.norm(err_r) < tol * 2:
                 break
 
             mujoco.mj_jacBody(model, data, jacp, jacr, ee_id)
-            J = np.vstack([jacp[:, dof_idx], jacr[:, dof_idx] * effective_rot_weight])
+            J = np.vstack([jacp[:, dof_idx], rot_weight * jacr[:, dof_idx]])
+            err = np.concatenate([err_p, rot_weight * err_r])
 
-            JJT = J @ J.T + (damping**2) * np.eye(6)
-            dq = J.T @ np.linalg.solve(JJT, err_6d)
+            dq = J.T @ np.linalg.solve(J @ J.T + (damping**2) * np.eye(6), err)
+            q_curr = np.clip(q_curr + np.clip(dq, -0.25, 0.25), q_min, q_max)
 
-            dq = np.clip(dq, -0.20, 0.20)
-            q_next = data.qpos[qpos_idx] + 0.70 * dq
-
-            for i, j_name in enumerate(spec.joint_names):
-                j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, j_name)
-                if model.jnt_limited[j_id]:
-                    low, high = model.jnt_range[j_id]
-                    q_next[i] = np.clip(q_next[i], low + 1e-3, high - 1e-3)
-
-            data.qpos[qpos_idx] = q_next
-
-        # Enforce servo-safe maximum joint jump between consecutive frames (after frame 0 alignment)
-        q_solved = data.qpos[qpos_idx].copy()
-        if frame_idx > 0:
-            delta = np.clip(q_solved - q_prev_frame, -max_frame_delta, max_frame_delta)
-            q_solved = q_prev_frame + delta
-
-        data.qpos[qpos_idx] = q_solved
-        q_prev_frame = q_solved.copy()
-        raw_qpos.append(q_solved)
-
-    solved_qpos = _smooth_joint_trajectory(np.array(raw_qpos))
-
-    # Re-evaluate final smoothed tracking accuracy
-    pos_errors = []
-    rot_errors = []
-    for q_final, target_pos, rel_rot in zip(solved_qpos, target_positions, target_rotations):
-        data.qpos[qpos_idx] = q_final
+        data.qpos[qpos_idx] = q_curr
         mujoco.mj_fwdPosition(model, data)
-        pos_errors.append(float(np.linalg.norm(target_pos - data.xpos[ee_id])))
-        rot_errors.append(float(np.linalg.norm(_orientation_error(data.xmat[ee_id].reshape(3, 3), rel_rot @ R_home))))
+        solved_q[t] = q_curr
+        pos_errors[t] = float(np.linalg.norm(target_positions[t] - data.xpos[ee_id]))
+        r_cur = data.xmat[ee_id].reshape(3, 3)
+        trace_val = np.clip((np.trace(target_rotations[t] @ r_cur.T) - 1.0) * 0.5, -1.0, 1.0)
+        rot_errors[t] = float(np.degrees(np.arccos(trace_val)))
 
-    return solved_qpos, np.array(pos_errors), np.array(rot_errors)
+    return solved_q, pos_errors, rot_errors
