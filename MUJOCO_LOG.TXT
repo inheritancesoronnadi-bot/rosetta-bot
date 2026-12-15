@@ -135,3 +135,9 @@ WARNING Tue Dec 15 15:23:19 2026: Attach conflict when attaching 'aloha_scene', 
 impratio: parent has 1 (default), child has 10, keeping parent value
 cone: parent has 0 (default), child has 1, keeping parent value
 
+WARNING Tue Dec 15 15:32:41 2026: Attach conflict when attaching 'panda', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
+WARNING Tue Dec 15 15:32:41 2026: Attach conflict when attaching 'sawyer', policy is 'warning'
+integrator: parent has 0 (default), child has 3, keeping parent value
+
