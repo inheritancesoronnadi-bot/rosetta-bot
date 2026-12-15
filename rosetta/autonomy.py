@@ -159,7 +159,7 @@ def execute_workcell_trajectory(
         import imageio.v2 as imageio
         model.vis.global_.offwidth = max(model.vis.global_.offwidth, 800)
         model.vis.global_.offheight = max(model.vis.global_.offheight, 450)
-        renderer = mujoco.Renderer(model, height=450, width=800)
+        renderer = mujoco.Renderer(model, height=464, width=800)
         cam = mujoco.MjvCamera()
         cam.lookat[:] = [float(cube_xy[0]) * 0.75, 0.0, 0.08]
         cam.distance = max(1.05, min(spec.workspace_radius * 1.45, 1.55))
