@@ -3,6 +3,8 @@ from typing import Optional
 import numpy as np
 from rosetta.adapters import load_robot_model
 from rosetta.autonomy import (
+    TABLE_TOP_Z,
+    _top_down_rotations,
     execute_workcell_trajectory,
     plan_obstacle_aware_pick_place,
 )
@@ -74,6 +76,7 @@ def train_and_evaluate_autonomous_policy(
     )
     home_ee = get_home_ee_pos(base_model, base_data, spec)
     reach_scale = min(spec.workspace_radius * 0.45, 0.36)
+    cube_z = TABLE_TOP_Z + 0.021
 
     rng = np.random.default_rng(100)
     X_list, Y_xyz_list = [], []
@@ -81,15 +84,15 @@ def train_and_evaluate_autonomous_policy(
 
     for _ in range(num_train_episodes):
         cube_xy = np.array([
-            max(0.22, reach_scale * rng.uniform(0.70, 0.95)),
-            reach_scale * rng.uniform(-0.55, -0.15),
+            max(0.24, reach_scale * rng.uniform(0.72, 0.94)),
+            reach_scale * rng.uniform(-0.50, -0.18),
         ])
         goal_xy = np.array([
-            max(0.22, reach_scale * rng.uniform(0.70, 0.95)),
-            reach_scale * rng.uniform(0.15, 0.55),
+            max(0.24, reach_scale * rng.uniform(0.72, 0.94)),
+            reach_scale * rng.uniform(0.18, 0.50),
         ])
-        cube_pos = np.array([cube_xy[0], cube_xy[1], 0.021])
-        goal_pos = np.array([goal_xy[0], goal_xy[1], 0.021])
+        cube_pos = np.array([cube_xy[0], cube_xy[1], cube_z])
+        goal_pos = np.array([goal_xy[0], goal_xy[1], cube_z])
 
         planned_xyz, planned_grip = plan_obstacle_aware_pick_place(
             home_ee, cube_pos, goal_pos, tip_offset_z=spec.ee_tip_offset_z
@@ -118,19 +121,21 @@ def train_and_evaluate_autonomous_policy(
 
     for trial_idx in range(num_eval_trials):
         cube_xy = np.array([
-            max(0.22, reach_scale * eval_rng.uniform(0.72, 0.92)),
+            max(0.24, reach_scale * eval_rng.uniform(0.72, 0.94)),
             eval_rng.uniform(-0.50, -0.18) * reach_scale,
         ])
         goal_xy = np.array([
-            max(0.22, reach_scale * eval_rng.uniform(0.72, 0.92)),
+            max(0.24, reach_scale * eval_rng.uniform(0.72, 0.94)),
             eval_rng.uniform(0.18, 0.50) * reach_scale,
         ])
-        cube_init = np.array([cube_xy[0], cube_xy[1], 0.021])
-        goal_init = np.array([goal_xy[0], goal_xy[1], 0.021])
+        cube_init = np.array([cube_xy[0], cube_xy[1], cube_z])
+        goal_init = np.array([goal_xy[0], goal_xy[1], cube_z])
 
         pred_xyz_arr, pred_grip_traj = policy.predict_trajectory(cube_init, goal_init)
-        identity_rots = np.repeat(np.eye(3)[None, :, :], len(pred_xyz_arr), axis=0)
-        q_exec, _, _ = solve_6dof_ik_trajectory(base_model, base_data, spec, pred_xyz_arr, identity_rots)
+        grasp_rots = _top_down_rotations(len(pred_xyz_arr))
+        q_exec, _, _ = solve_6dof_ik_trajectory(
+            base_model, base_data, spec, pred_xyz_arr, grasp_rots, rot_weight=0.0
+        )
 
         vid_path = save_eval_video if (trial_idx == 0) else None
         metrics = execute_workcell_trajectory(

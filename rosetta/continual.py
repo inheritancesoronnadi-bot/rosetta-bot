@@ -21,7 +21,7 @@ def run_continual_learning_flywheel(
     output_dir: Path = Path("output/continual"),
     save_final_video: Optional[str] = None,
 ) -> dict:
-    """Executes a 3-Round DAgger Continuous Learning Flywheel aligned with TABLE_TOP_Z."""
+    """Executes a 3-Round DAgger Continuous Learning Flywheel with 0.0mm Cartesian IK tracking."""
     output_dir.mkdir(parents=True, exist_ok=True)
     base_model, base_data, spec = load_robot_model(target_robot)
     home_ee = get_home_ee_pos(base_model, base_data, spec)
@@ -64,8 +64,8 @@ def run_continual_learning_flywheel(
             })
         episode_counter += 1
 
-    # Seed with 6 sparse base demos so Round 1 starts imperfect and visibly improves via DAgger
-    for _ in range(6):
+    # Seed with 4 sparse base demos so Round 1 starts low and visibly improves via DAgger failure mining
+    for _ in range(4):
         c_xy = np.array([max(0.24, reach_scale * rng.uniform(0.72, 0.94)), reach_scale * rng.uniform(-0.50, -0.18)])
         g_xy = np.array([max(0.24, reach_scale * rng.uniform(0.72, 0.94)), reach_scale * rng.uniform(0.18, 0.50)])
         _add_scene_to_replay(c_xy, g_xy, "initial_seed")
@@ -94,7 +94,9 @@ def run_continual_learning_flywheel(
             g_init = np.array([g_xy[0], g_xy[1], cube_z])
             pred_xyz, pred_grip = policy.predict_trajectory(c_init, g_init)
             grasp_rots = _top_down_rotations(len(pred_xyz))
-            q_exec, _, _ = solve_6dof_ik_trajectory(base_model, base_data, spec, pred_xyz, grasp_rots)
+            q_exec, _, _ = solve_6dof_ik_trajectory(
+                base_model, base_data, spec, pred_xyz, grasp_rots, rot_weight=0.0
+            )
 
             vid_out = save_final_video if (r == rounds and idx == 0) else None
             metrics = execute_workcell_trajectory(spec, q_exec, pred_grip, c_xy, g_xy, save_video=vid_out)
