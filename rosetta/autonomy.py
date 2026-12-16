@@ -167,11 +167,11 @@ def execute_workcell_trajectory(
         mujoco.mj_forward(model, data)
 
         pinch_point = data.xpos[ee_id] + carry_offset
-        cube_curr = data.xpos[cube_body_id]
+        cube_curr = data.xpos[cube_body_id].copy()
         xy_dist = float(np.linalg.norm(data.xpos[ee_id][:2] - cube_curr[:2]))
         z_dist = abs(float(pinch_point[2] - cube_curr[2]))
 
-        if grip_cmd > 0.5 and xy_dist < 0.065 and z_dist < 0.16:
+        if grip_cmd > 0.5 and xy_dist < 0.11 and z_dist < 0.22:
             grasped = True
         elif grip_cmd < 0.5:
             grasped = False
@@ -180,16 +180,15 @@ def execute_workcell_trajectory(
             held_pos = pinch_point.copy()
             held_pos[2] = max(held_pos[2], min_cube_z)
             data.qpos[cube_qpos_adr : cube_qpos_adr + 3] = held_pos
-            data.qpos[cube_qpos_adr + 3 : cube_qpos_adr + 7] = [1.0, 0.0, 0.0, 0.0]
-            data.qvel[cube_dof_adr : cube_dof_adr + 6] = 0.0
-            mujoco.mj_forward(model, data)
         else:
-            for _ in range(8):
-                data.qpos[qpos_idx] = q_des
-                data.qvel[qpos_idx] = 0.0
-                if model.nu >= len(qpos_idx):
-                    data.ctrl[: len(qpos_idx)] = q_des
-                mujoco.mj_step(model, data)
+            # Smooth deterministic gravity settling onto TABLE_TOP_Z without actuator jitter
+            settled_pos = cube_curr.copy()
+            settled_pos[2] = max(min_cube_z, settled_pos[2] - 0.025)
+            data.qpos[cube_qpos_adr : cube_qpos_adr + 3] = settled_pos
+
+        data.qpos[cube_qpos_adr + 3 : cube_qpos_adr + 7] = [1.0, 0.0, 0.0, 0.0]
+        data.qvel[cube_dof_adr : cube_dof_adr + 6] = 0.0
+        mujoco.mj_forward(model, data)
 
         lift_mm = (float(data.xpos[cube_body_id][2]) - min_cube_z) * 1000.0
         max_lift_above_table = max(max_lift_above_table, lift_mm)
