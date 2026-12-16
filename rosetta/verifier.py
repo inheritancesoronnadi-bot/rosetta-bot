@@ -26,6 +26,7 @@ def verify_trajectory_physics(
         if len(qpos_idx) > 0 and joint_trajectory.shape[1] == len(qpos_idx):
             data.qpos[qpos_idx] = q
         mujoco.mj_forward(model, data)
+        mujoco.mj_kinematics(model, data)
         for c_idx in range(data.ncon):
             contact = data.contact[c_idx]
             g1, g2 = contact.geom1, contact.geom2
@@ -95,6 +96,7 @@ def render_dataset_camera_views(
     for q in joint_trajectory:
         data.qpos[qpos_idx] = q
         mujoco.mj_forward(model, data)
+        mujoco.mj_kinematics(model, data)
         renderer.update_scene(data, camera=top_cam)
         top_frames.append(_encode_png_bytes(renderer.render()))
         renderer.update_scene(data, camera=side_cam)
@@ -141,11 +143,13 @@ def render_side_by_side_video(
     for i in range(steps):
         src_data.qpos[src_idx] = src_traj[i]
         mujoco.mj_forward(src_model, src_data)
+        mujoco.mj_kinematics(src_model, src_data)
         src_ren.update_scene(src_data, camera=cam)
         img_l = src_ren.render()
 
         tgt_data.qpos[tgt_idx] = tgt_traj[i]
         mujoco.mj_forward(tgt_model, tgt_data)
+        mujoco.mj_kinematics(tgt_model, tgt_data)
         tgt_ren.update_scene(tgt_data, camera=cam)
         img_r = tgt_ren.render()
 
@@ -177,5 +181,6 @@ def launch_side_by_side_replay(
                     break
                 tgt_data.qpos[tgt_idx] = q
                 mujoco.mj_forward(tgt_model, tgt_data)
+                mujoco.mj_kinematics(tgt_model, tgt_data)
                 viewer.sync()
                 time.sleep(1.0 / fps)
